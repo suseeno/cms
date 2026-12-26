@@ -10,6 +10,7 @@ use App\Models\Pesanan;
 use App\Models\Produk;
 use App\Models\TipeKonten;
 use App\Models\Entri;
+use App\Support\ImporProduk;
 use App\Support\Pemasang;
 use App\Support\Penjualan;
 use App\Support\Susunan;
@@ -187,5 +188,48 @@ class SerbagunaTest extends TestCase
                 $this->addToAssertionCount(1);
             }
         }
+    }
+
+    private function csv(string $isi): string
+    {
+        file_put_contents($f = tempnam(sys_get_temp_dir(), 'uji'), "\xEF\xBB\xBFNama barang;Kategori;Satuan;Harga jual;Harga modal;Stok;Barcode;Grosir mulai;Harga grosir;Satuan lain;Isi satuan lain;Harga satuan lain\n".$isi);
+
+        return $f;
+    }
+
+    public function test_impor_barang_dari_excel(): void
+    {
+        $this->jenis('toko_bangunan');
+        $h = ImporProduk::jalankan($this->csv("Paku;Alat tukang;kg;Rp 20.000;15000;50;0111;10;18.000;dus;25;430.000\nPasir;Semen dan Pasir;m3;250000;;;;;;;;\nEngsel;Kunci;;5000;;7;;;;;;\n"), true);
+        $this->assertSame(['baru' => 3, 'diperbarui' => 0], $h);
+        $p = Produk::where('nama', 'Paku')->first();
+        $this->assertSame([20000, 18000, 50, '0111', 'kg'], [$p->harga, $p->harga_grosir, $p->stok, $p->sku, $p->satuan]);
+        $this->assertSame([25, 430000], [$p->satuanLain[0]->isi, $p->satuanLain[0]->harga]);
+        $this->assertSame(9, \App\Models\Kategori::where('jenis', 'produk')->count());
+
+        $h = ImporProduk::jalankan($this->csv("Paku besar;;;21000;;999;0111;;;;;\n"), true);
+        $this->assertSame([['baru' => 0, 'diperbarui' => 1], 50, 21000, 15000], [$h, $p->refresh()->stok, $p->harga, $p->harga_modal]);
+        $this->assertSame('kg', $p->satuan);
+    }
+
+    public function test_impor_salah_tidak_menyimpan_apa_pun(): void
+    {
+        $this->jenis('toko_bangunan');
+        foreach (["Baik;;;1000;;;;;;;;\nBuruk;;;abc;;;;;;;;\n", "A;;;1000;;1,5;;;;;;\n", "A;;;1000;;;;;;dus;;\n", "A;;;1000;;;;;;;;\na;;;2000;;;;;;;;\n", "A;;;1000;;;;5;2000;;;\n", ''] as $isi) {
+            try {
+                ImporProduk::jalankan($this->csv($isi), true);
+                $this->fail('Seharusnya ditolak: '.$isi);
+            } catch (ValidationException) {
+                $this->assertSame(0, Produk::count());
+            }
+        }
+    }
+
+    public function test_berkas_contoh_excel_bisa_dibaca(): void
+    {
+        $this->jenis('toko_bangunan');
+        file_put_contents($f = tempnam(sys_get_temp_dir(), 'uji'), ImporProduk::contoh());
+        $this->expectExceptionMessage('Tidak ada baris barang');
+        ImporProduk::jalankan($f, false);
     }
 }

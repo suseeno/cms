@@ -23,6 +23,7 @@ Pakai HTTPS. Di Nginx, `.htaccess` tidak berlaku: domain wajib diarahkan ke fold
 - **Tipe konten**: buat jenis isi sendiri (Properti, Dokter, Lowongan) lengkap dengan kolomnya.
 - **Halaman**: susun dari blok. **Penyusun menu**: atur menu website dan menu panel admin.
 - **Produk**: satu stok dengan banyak satuan (pcs, dus, sak), harga grosir, dan pembayaran tempo di kasir.
+- **Impor dari Excel** di menu Produk: unduh contohnya, isi, lalu unggah. Bisa dipakai lagi untuk memperbarui harga.
 - **Pengaturan**: modul, warna, huruf, istilah, kontak, dan cara bayar. Matikan "Sembunyikan dari Google" kalau website sudah siap.
 
 ### Memakai susunan sendiri untuk website berikutnya
