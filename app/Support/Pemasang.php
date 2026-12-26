@@ -2,11 +2,18 @@
 
 namespace App\Support;
 
+use App\Models\Formulir;
 use App\Models\Halaman;
+use App\Models\Kategori;
 use App\Models\Pengaturan;
 use App\Models\TipeKonten;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 
-/** Menyiapkan modul, halaman, tipe konten, dan menu menurut jenis website. Tidak pernah menghapus isi yang sudah ada. */
+/**
+ * Menyiapkan website menurut jenis siap pakai atau berkas susunan buatan sendiri.
+ * Isi yang sudah ada tidak pernah dihapus atau ditimpa; yang ditambahkan hanya yang belum ada.
+ */
 class Pemasang
 {
     public static function terpasang(): bool
@@ -14,66 +21,97 @@ class Pemasang
         return is_file(config('cms.penanda'));
     }
 
-    public static function terapkan(string $jenis): void
+    /**
+     * @param  string|array  $jenis  kunci di config/jenis.php atau isi berkas susunan yang sudah diperiksa
+     * @param  bool  $sesuaikan  true: modul lain dimatikan, beranda dan menu disusun ulang mengikuti jenis ini
+     */
+    public static function terapkan(string|array $jenis, bool $sesuaikan = false): void
     {
-        $j = config("cms.jenis.$jenis") ?? abort(422, 'Jenis website tidak dikenal.');
-        Pengaturan::simpan(['jenis' => $jenis, 'modul' => array_values(array_unique([...(TipeKonten::exists() || Halaman::exists() ? (array) atur('modul', []) : []), ...$j['modul']]))]);
+        $j = is_array($jenis) ? $jenis : (config("jenis.$jenis") ?? abort(422, 'Jenis website tidak dikenal.'));
 
-        foreach ($j['tipe'] as $n => $t) {
-            TipeKonten::firstOrCreate(['slug' => $t['slug']], [...$t, 'urutan' => $n]);
-        }
-        foreach ($j['halaman'] as $h) {
-            if ($h === 'beranda' ? ! Halaman::where('beranda', true)->exists() : ! Halaman::where('slug', $h)->exists()) {
-                Halaman::create(static::halaman($h, $j));
+        DB::transaction(function () use ($j, $jenis, $sesuaikan) {
+            $baru = ! Halaman::exists() && ! TipeKonten::exists();
+            $modul = $baru || $sesuaikan ? $j['modul'] : [...(array) atur('modul', []), ...$j['modul']];
+            Pengaturan::simpan([
+                ...($baru || $sesuaikan ? ($j['pengaturan'] ?? []) : []),
+                'jenis' => is_string($jenis) ? $jenis : 'sendiri', 'modul' => array_values(array_unique($modul)), 'versi' => config('cms.versi'),
+            ]);
+
+            foreach (array_values($j['tipe'] ?? []) as $n => $t) {
+                TipeKonten::firstOrCreate(['slug' => $t['slug']], [...$t, 'urutan' => $t['urutan'] ?? $n]);
             }
-        }
-        if (! atur('menu_utama')) {
-            Pengaturan::simpan(['menu_utama' => $menu = static::menu(), 'menu_kaki' => $menu]);
-        }
+            $idTipe = TipeKonten::pluck('id', 'slug');
+            foreach ($j['kategori_produk'] ?? [] as $nama) {
+                Kategori::firstOrCreate(['jenis' => 'produk', 'slug' => Str::slug($nama)], ['nama' => $nama]);
+            }
+            $idKategori = Kategori::where('jenis', 'produk')->pluck('id', 'slug');
+            foreach (array_values($j['formulir'] ?? []) as $n => $f) {
+                $f['kolom'] = array_map(fn ($k) => ($k['jenis'] ?? '') === 'entri' ? [...$k, 'tipe' => $idTipe[$k['tipe'] ?? ''] ?? null] : $k, $f['kolom'] ?? []);
+                Formulir::firstOrCreate(['slug' => $f['slug']], [...$f, 'urutan' => $f['urutan'] ?? $n]);
+            }
+            $idFormulir = Formulir::pluck('id', 'slug');
+
+            if ($sesuaikan && collect($j['halaman'] ?? [])->contains(fn ($h) => $h['beranda'] ?? false) && $lama = Halaman::where('beranda', true)->first()) {
+                // Beranda lama disimpan sebagai draf, tidak dihapus.
+                $lama->update(['beranda' => false, 'terbit' => false, 'judul' => Str::limit($lama->judul, 200, '').' (lama)', 'slug' => 'beranda-lama-'.now()->format('ymdHis').'-'.$lama->id]);
+            }
+
+            $nyata = [];
+            foreach ($j['halaman'] ?? [] as $h) {
+                $awal = (bool) ($h['beranda'] ?? false);
+                $ada = $awal ? Halaman::where('beranda', true)->first() : Halaman::where('slug', $h['slug'])->first();
+                $blok = array_map(function ($b) use ($idTipe, $idFormulir, $idKategori) {
+                    foreach (['tipe' => $idTipe, 'formulir' => $idFormulir, 'kategori' => $idKategori] as $k => $peta) {
+                        if (isset($b['data'][$k]) && ! is_array($b['data'][$k])) {
+                            $b['data'][$k] = $peta[$b['data'][$k]] ?? null;
+                        }
+                    }
+
+                    return $b;
+                }, $h['blok'] ?? []);
+                $nyata[$h['slug']] = ($ada ?? Halaman::create(['judul' => $h['judul'], 'slug' => $h['slug'], 'deskripsi' => $h['deskripsi'] ?? null, 'beranda' => $awal, 'blok' => $blok, 'terbit' => true]))->id;
+            }
+
+            if (! atur('menu_utama') || $sesuaikan) {
+                $peta = function (array $menu) use (&$peta, $nyata, $idTipe, $idFormulir) {
+                    return array_values(array_map(function ($m) use (&$peta, $nyata, $idTipe, $idFormulir) {
+                    [$a, $s] = array_pad(explode(':', (string) ($m['tujuan'] ?? ''), 2), 2, '');
+                    $id = match ($a) {
+                        'halaman' => $nyata[$s] ?? 0, 'tipe' => $idTipe[$s] ?? 0, 'formulir' => $idFormulir[$s] ?? 0, default => null
+                    };
+
+                    return [...$m, 'tujuan' => $id === null ? $m['tujuan'] : "$a:$id", 'anak' => $peta($m['anak'] ?? [])];
+                    }, $menu));
+                };
+                $utama = isset($j['menu_utama']) ? $peta($j['menu_utama']) : static::menu($j, $nyata, $idTipe, $idFormulir);
+                Pengaturan::simpan(['menu_utama' => $utama, 'menu_kaki' => isset($j['menu_kaki']) ? $peta($j['menu_kaki']) : $utama]);
+            }
+        });
+        Pengaturan::segarkan();
     }
 
-    private static function menu(): array
+    /** Menu bawaan: beranda, halaman, toko, tipe konten, berita, formulir, lalu kontak. */
+    private static function menu(array $j, array $halaman, $tipe, $formulir): array
     {
-        $beranda = Halaman::where('beranda', true)->first();
-        $lain = Halaman::where('beranda', false)->orderBy('id')->get();
         $butir = fn ($label, $tujuan) => ['label' => $label, 'tujuan' => $tujuan, 'url' => null, 'baru' => false, 'anak' => []];
-        $m = $beranda ? [$butir('Beranda', "halaman:{$beranda->id}")] : [];
-        $kontak = null;
-        foreach ($lain as $h) {
-            $h->slug === 'kontak' ? $kontak = $h : $m[] = $butir($h->judul, "halaman:{$h->id}");
+        $m = $akhir = [];
+        foreach ($j['halaman'] ?? [] as $h) {
+            $x = $butir($h['judul'], 'halaman:'.$halaman[$h['slug']]);
+            $h['slug'] === 'kontak' ? $akhir[] = $x : $m[] = $x;
         }
-        if (modul('toko')) {
-            $m[] = $butir('Toko', 'sistem:toko');
+        if (in_array('toko', $j['modul'], true)) {
+            $m[] = $butir(atur('label_toko'), 'sistem:toko');
         }
-        foreach (TipeKonten::orderBy('urutan')->get() as $t) {
-            $m[] = $butir($t->nama, "tipe:{$t->id}");
+        foreach ($j['tipe'] ?? [] as $t) {
+            $m[] = $butir($t['nama'], 'tipe:'.$tipe[$t['slug']]);
         }
-        if (modul('blog')) {
-            $m[] = $butir('Berita', 'sistem:blog');
+        if (in_array('blog', $j['modul'], true)) {
+            $m[] = $butir(atur('label_blog'), 'sistem:blog');
+        }
+        foreach ($j['formulir'] ?? [] as $f) {
+            $m[] = $butir($f['nama'], 'formulir:'.$formulir[$f['slug']]);
         }
 
-        return $kontak ? [...$m, $butir($kontak->judul, "halaman:{$kontak->id}")] : $m;
-    }
-
-    /** Isi awal hanya berupa petunjuk pengisian, bukan data karangan. */
-    private static function halaman(string $h, array $j): array
-    {
-        $b = fn (string $type, array $data) => ['type' => $type, 'data' => $data];
-        $toko = in_array('toko', $j['modul'], true);
-        $blok = match ($h) {
-            'beranda' => array_values(array_filter([
-                $b('hero', ['judul' => 'Tulis kalimat utama website Anda di sini', 'teks' => 'Jelaskan dalam satu atau dua kalimat apa yang Anda tawarkan dan untuk siapa.', 'tombol' => $toko ? 'Lihat produk' : 'Hubungi kami', 'tautan' => $toko ? '/toko' : '/kontak', 'gambar' => null, 'gaya' => 'samping']),
-                $toko ? $b('produk', ['judul' => 'Produk terbaru', 'jumlah' => 8]) : null,
-                ...array_map(fn ($t) => $b('entri', ['judul' => $t['nama'], 'tipe' => TipeKonten::where('slug', $t['slug'])->value('id'), 'jumlah' => 6]), $j['tipe']),
-                in_array('blog', $j['modul'], true) ? $b('artikel', ['judul' => 'Berita terbaru', 'jumlah' => 3]) : null,
-            ])),
-            'tentang' => [
-                $b('teks', ['judul' => 'Tentang kami', 'isi' => '<p>Ceritakan siapa Anda, kapan mulai, dan apa yang membuat orang bisa percaya.</p>']),
-                $b('ajakan', ['judul' => 'Ada yang ingin ditanyakan?', 'teks' => '', 'tombol' => 'Hubungi kami', 'tautan' => '/kontak']),
-            ],
-            default => [$b('kontak', ['judul' => 'Kontak', 'teks' => 'Kirim pesan lewat formulir ini, nanti kami balas.', 'peta' => null])],
-        };
-
-        return ['judul' => ['beranda' => 'Beranda', 'tentang' => 'Tentang', 'kontak' => 'Kontak'][$h], 'slug' => $h, 'beranda' => $h === 'beranda', 'blok' => $blok, 'terbit' => true];
+        return [...$m, ...$akhir];
     }
 }

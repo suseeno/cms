@@ -33,6 +33,17 @@ class Produk extends Model
         return $this->hasMany(MutasiStok::class, 'produk_id');
     }
 
+    public function satuanLain(): HasMany
+    {
+        return $this->hasMany(SatuanProduk::class, 'produk_id')->orderBy('isi');
+    }
+
+    /** Harga per satuan dasar untuk jumlah tertentu, termasuk harga grosir. */
+    public function hargaUntuk(int $jumlah): int
+    {
+        return $this->harga_grosir && $this->min_grosir && $jumlah >= $this->min_grosir ? $this->harga_grosir : $this->harga;
+    }
+
     public function foto(): ?string
     {
         return media($this->gambar[0] ?? null);

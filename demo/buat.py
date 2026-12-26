@@ -73,7 +73,7 @@ for h in re.findall(r'href="(?:' + re.escape(ASAL) + r')?/toko/([a-z0-9-]+)"', a
 tk = re.search(r'name="_token" value="([^"]+)"', d)[1]
 ambil('/keranjang', urllib.parse.urlencode({'_token': tk, 'produk': i, 'jumlah': 1}).encode())
 for p in produk:
-    p.update(slug=slug.get(p['id']), kategori_slug=kategori.get(p['id']), foto=p['foto'] and DASAR + p['foto'])
+    p.update(slug=slug.get(p['produk']), kategori_slug=kategori.get(p['produk']), foto=p['foto'] and DASAR + p['foto'])
 
 shutil.rmtree(KELUAR, ignore_errors=True)
 KELUAR.mkdir()

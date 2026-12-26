@@ -8,9 +8,9 @@ use Filament\Navigation\NavigationItem;
 class MenuAdmin
 {
     public const BAWAAN = [
-        'halaman' => 'Halaman', 'entri' => 'Isi tipe konten', 'artikel' => 'Artikel', 'kategori' => 'Kategori', 'pesan' => 'Pesan masuk',
+        'halaman' => 'Halaman', 'entri' => 'Isi tipe konten', 'artikel' => 'Artikel', 'kategori' => 'Kategori', 'pesan' => 'Pesan masuk', 'kiriman' => 'Data formulir',
         'pesanan' => 'Pesanan', 'produk' => 'Produk', 'laporan' => 'Laporan', 'shift' => 'Shift kasir',
-        'tipe' => 'Tipe konten', 'menu' => 'Penyusun menu', 'pengguna' => 'Pengguna', 'pengaturan' => 'Pengaturan',
+        'jenis' => 'Jenis website', 'tipe' => 'Tipe konten', 'formulir' => 'Pembuat formulir', 'menu' => 'Penyusun menu', 'pengguna' => 'Pengguna', 'pengaturan' => 'Pengaturan',
     ];
 
     /** @return array{label:string,tampil:bool,urutan:int} */

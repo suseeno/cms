@@ -27,7 +27,7 @@ class TokoController
 
     public function produk(string $slug)
     {
-        $p = Produk::toko()->with('kategori')->where('slug', $slug)->firstOrFail();
+        $p = Produk::toko()->with('kategori', 'satuanLain')->where('slug', $slug)->firstOrFail();
 
         return view('situs.produk', ['p' => $p, 'lain' => Produk::toko()->whereKeyNot($p->id)->where('kategori_id', $p->kategori_id)->latest('id')->limit(4)->get()]);
     }
@@ -35,8 +35,18 @@ class TokoController
     public static function keranjang(): array
     {
         $isi = (array) session('keranjang', []);
-        $p = Produk::toko()->whereKey(array_keys($isi))->get();
-        $baris = $p->map(fn ($p) => ['p' => $p, 'jumlah' => (int) $isi[$p->id], 'subtotal' => $p->harga * (int) $isi[$p->id]]);
+        $produk = Produk::toko()->with('satuanLain')->whereKey(array_unique(array_map('intval', array_keys($isi))))->get()->keyBy('id');
+        $baris = collect($isi)->map(function ($jumlah, $kunci) use ($produk) {
+            [$id, $satuan] = array_map('intval', array_pad(explode(':', (string) $kunci), 2, 0));
+            $p = $produk->get($id);
+            $s = $satuan ? $p?->satuanLain->firstWhere('id', $satuan) : null;
+            if (! $p || ($satuan && ! $s)) {
+                return null;
+            }
+            $harga = $s->harga ?? $p->hargaUntuk((int) $jumlah);
+
+            return ['kunci' => (string) $kunci, 'p' => $p, 'satuan' => $s->nama ?? $p->satuan, 'harga' => $harga, 'jumlah' => (int) $jumlah, 'subtotal' => $harga * (int) $jumlah];
+        })->filter()->values();
 
         return ['baris' => $baris, 'hitung' => Penjualan::hitung((int) $baris->sum('subtotal'), 0, $baris->isEmpty() ? 0 : (int) atur('ongkir', 0))];
     }
@@ -48,19 +58,30 @@ class TokoController
 
     public function ubahKeranjang(Request $r)
     {
-        $d = $r->validate(['produk' => 'required|integer', 'jumlah' => 'required|integer|between:0,999', 'tambah' => 'nullable|boolean']);
-        $p = Produk::toko()->findOrFail($d['produk']);
+        $d = $r->validate(['produk' => ['required', 'regex:/^\d{1,18}(:\d{1,18})?$/'], 'jumlah' => 'required|integer|between:0,999', 'tambah' => 'nullable|boolean']);
+        [$id, $satuan] = array_map('intval', array_pad(explode(':', $d['produk']), 2, 0));
+        $p = Produk::toko()->findOrFail($id);
+        $bagi = $satuan ? $p->satuanLain()->findOrFail($satuan)->isi : 1;
+        $kunci = $satuan ? "$id:$satuan" : $id;
         $isi = (array) session('keranjang', []);
-        $n = ($d['tambah'] ?? false) ? ($isi[$p->id] ?? 0) + $d['jumlah'] : $d['jumlah'];
-        $maks = $p->lacak_stok ? max(0, min(999, $p->stok)) : 999;
+        $n = ($d['tambah'] ?? false) ? ($isi[$kunci] ?? 0) + $d['jumlah'] : $d['jumlah'];
+        // Satuan lain dari produk yang sama memakai stok yang sama.
+        $terpakai = 0;
+        foreach ($isi as $k => $j) {
+            [$i, $s] = array_map('intval', array_pad(explode(':', (string) $k), 2, 0));
+            if ($i === $id && (string) $k !== (string) $kunci) {
+                $terpakai += $j * ($s ? (int) $p->satuanLain()->whereKey($s)->value('isi') : 1);
+            }
+        }
+        $maks = $p->lacak_stok ? max(0, min(999, intdiv(max(0, $p->stok - $terpakai), $bagi))) : 999;
         if ($n > 0 && $maks > 0) {
-            $isi[$p->id] = min($n, $maks);
+            $isi[$kunci] = min($n, $maks);
         } else {
-            unset($isi[$p->id]);
+            unset($isi[$kunci]);
         }
         session(['keranjang' => $isi]);
 
-        return redirect('/keranjang')->with('kabar', $n > $maks ? "Stok {$p->nama} tersisa {$maks}." : null);
+        return redirect('/keranjang')->with('kabar', $n > $maks ? "Stok {$p->nama} tersisa {$p->stok} {$p->satuan}." : null);
     }
 
     public function checkout()
@@ -76,7 +97,7 @@ class TokoController
             'nama' => 'required|string|max:100', 'telepon' => ['required', 'string', 'max:25', 'regex:/^[0-9+ ()-]{8,25}$/'], 'email' => 'nullable|email|max:150',
             'alamat' => 'required|string|max:1000', 'catatan' => 'nullable|string|max:500', 'metode' => ['required', Rule::in((array) atur('metode_toko', []))], 'total_layar' => 'required|integer',
         ]);
-        $isi = static::keranjang()['baris']->mapWithKeys(fn ($b) => [$b['p']->id => $b['jumlah']])->all();
+        $isi = static::keranjang()['baris']->mapWithKeys(fn ($b) => [$b['kunci'] => $b['jumlah']])->all();
         $p = Penjualan::buat('online', $isi, [...$d, 'ongkir' => (int) atur('ongkir', 0)]);
         session()->forget('keranjang');
 

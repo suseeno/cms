@@ -55,15 +55,17 @@ class PesananResource extends Resource
             TextColumn::make('nomor')->searchable(),
             TextColumn::make('created_at')->label('Waktu')->dateTime('j M Y H:i')->sortable(),
             TextColumn::make('sumber')->badge()->color('gray'),
-            TextColumn::make('nama')->label('Pelanggan')->searchable(['nama', 'telepon'])->placeholder('-')->description(fn (Pesanan $r) => $r->telepon),
-            TextColumn::make('metode')->formatStateUsing(fn (Pesanan $r) => $r->labelMetode()),
+            TextColumn::make('nama')->label('Pelanggan')->wrap()->searchable(['nama', 'telepon'])->placeholder('-')->description(fn (Pesanan $r) => $r->telepon),
+            TextColumn::make('metode')->formatStateUsing(fn (Pesanan $r) => $r->labelMetode())->description(fn (Pesanan $r) => $r->metode !== 'tempo' ? null : ($r->dilunasi ? 'Lunas '.$r->dilunasi->format('j/n/Y') : 'Belum lunas'.($r->jatuh_tempo ? ', tempo '.$r->jatuh_tempo->format('j/n/Y') : ''))),
             TextColumn::make('total')->formatStateUsing(fn ($state) => rupiah($state))->sortable(),
             TextColumn::make('status')->badge()->formatStateUsing(fn (Pesanan $r) => $r->labelStatus())->color(fn ($state) => ['menunggu' => 'warning', 'diproses' => 'info', 'dikirim' => 'info', 'selesai' => 'success', 'batal' => 'danger'][$state] ?? 'gray'),
         ])->filters([
             Filters\SelectFilter::make('status')->options(config('cms.status')),
             Filters\SelectFilter::make('sumber')->options(['online' => 'Online', 'kasir' => 'Kasir']),
+            Filters\Filter::make('piutang')->label('Tempo belum lunas')->query(fn ($query) => $query->where('metode', 'tempo')->whereNull('dilunasi')->where('status', '!=', 'batal')),
         ])->recordActions([
             Actions\Action::make('rincian')->label('Rincian')->icon('heroicon-o-eye')->modalHeading(fn (Pesanan $r) => 'Pesanan '.$r->nomor)->modalContent(fn (Pesanan $r) => view('panel.pesanan', ['p' => $r->load('item', 'kasir')]))->modalSubmitAction(false)->modalCancelActionLabel('Tutup'),
+            Actions\ActionGroup::make([
             Actions\Action::make('status')->label('Ubah status')->icon('heroicon-o-arrow-path')->visible(fn (Pesanan $r) => $r->status !== 'batal')
                 ->schema([F\Select::make('status')->options(config('cms.status'))->default(fn (Pesanan $r) => $r->status)->required()->selectablePlaceholder(false)->helperText('Membatalkan pesanan mengembalikan stok dan tidak bisa diurungkan.')])
                 ->action(function (Pesanan $record, array $data) {
@@ -74,7 +76,10 @@ class PesananResource extends Resource
                         Notification::make()->danger()->title($e->getMessage())->send();
                     }
                 }),
+            Actions\Action::make('lunas')->label('Tandai lunas')->icon('heroicon-o-banknotes')->visible(fn (Pesanan $r) => $r->belumLunas())->requiresConfirmation()->modalDescription(fn (Pesanan $r) => $r->nama.' membayar '.rupiah($r->total).'.')
+                ->action(fn (Pesanan $r) => $r->belumLunas() && $r->update(['dilunasi' => now(), 'dibayar' => $r->total])),
             Actions\Action::make('struk')->label('Cetak')->icon('heroicon-o-printer')->url(fn (Pesanan $r) => '/struk/'.$r->id, true),
+            ])->label('Lainnya'),
         ]);
     }
 

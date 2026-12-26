@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\FormulirController;
 use App\Http\Controllers\KasirController;
 use App\Http\Controllers\PasangController;
 use App\Http\Controllers\SitusController;
@@ -15,6 +16,16 @@ Route::get('/sitemap.xml', [SitusController::class, 'petaSitus']);
 Route::middleware('modul:blog')->group(function () {
     Route::get('/blog', [SitusController::class, 'blog']);
     Route::get('/blog/{slug}', [SitusController::class, 'artikel']);
+});
+
+Route::middleware('modul:formulir')->controller(FormulirController::class)->group(function () {
+    Route::get('/formulir/{slug}', 'tampil');
+    Route::post('/formulir/{slug}', 'kirim')->middleware('throttle:formulir');
+    Route::get('/kiriman/{token}', 'status');
+    Route::get('/cek-status', 'cek');
+    Route::post('/cek-status', 'cari')->middleware('throttle:formulir');
+    Route::get('/berkas/{kiriman}/{kunci}', 'berkas')->middleware('auth');
+    Route::get('/kiriman-{formulir}.csv', 'unduh')->middleware('auth')->whereNumber('formulir');
 });
 
 Route::middleware('modul:toko')->controller(TokoController::class)->group(function () {

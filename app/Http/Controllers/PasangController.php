@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\Pengaturan;
 use App\Models\User;
 use App\Support\Pemasang;
+use App\Support\Susunan;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Auth;
@@ -28,9 +29,11 @@ class PasangController
         $d = $r->validate([
             'db_host' => ['required', 'regex:/^[A-Za-z0-9._-]+$/'], 'db_port' => 'required|integer|between:1,65535',
             'db_nama' => ['required', 'regex:/^[A-Za-z0-9_$-]+$/'], 'db_user' => 'required|string|max:100|not_regex:/[\r\n]/', 'db_sandi' => 'nullable|string|max:200|not_regex:/[\r\n]/',
-            'nama_situs' => 'required|string|max:100|not_regex:/[\r\n]/', 'jenis' => ['required', Rule::in(array_keys(config('cms.jenis')))], 'warna' => ['required', 'regex:/^#[0-9a-fA-F]{6}$/'],
+            'nama_situs' => 'required|string|max:100|not_regex:/[\r\n]/', 'jenis' => ['required', Rule::in([...array_keys(config('jenis')), 'berkas'])], 'susunan' => 'required_if:jenis,berkas|nullable|file|max:2048', 'warna' => ['required', 'regex:/^#[0-9a-fA-F]{6}$/'],
             'nama' => 'required|string|max:100', 'email' => 'required|email|max:150', 'sandi' => 'required|string|min:8|confirmed',
         ]);
+
+        $susunan = $d['jenis'] === 'berkas' ? Susunan::baca($r->file('susunan')->get()) : $d['jenis'];
 
         $db = ['host' => $d['db_host'], 'port' => $d['db_port'], 'database' => $d['db_nama'], 'username' => $d['db_user'], 'password' => (string) ($d['db_sandi'] ?? '')];
         config(['database.default' => 'mysql', 'database.connections.mysql' => [...config('database.connections.mysql'), ...$db]]);
@@ -47,8 +50,8 @@ class PasangController
 
         Artisan::call('migrate', ['--force' => true]);
         Pengaturan::segarkan();
-        Pengaturan::simpan(['nama_situs' => $d['nama_situs'], 'warna' => $d['warna'], 'email' => '']);
-        Pemasang::terapkan($d['jenis']);
+        Pemasang::terapkan($susunan);
+        Pengaturan::simpan(['nama_situs' => $d['nama_situs'], 'warna' => $d['warna']]);
         $u = User::create(['name' => $d['nama'], 'email' => $d['email'], 'password' => $d['sandi'], 'peran' => 'admin', 'aktif' => true]);
 
         $this->tulisEnv(['APP_NAME' => $d['nama_situs'], 'APP_URL' => $r->getSchemeAndHttpHost(), 'DB_CONNECTION' => 'mysql', 'DB_HOST' => $db['host'], 'DB_PORT' => $db['port'], 'DB_DATABASE' => $db['database'], 'DB_USERNAME' => $db['username'], 'DB_PASSWORD' => $db['password']]);

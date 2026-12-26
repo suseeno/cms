@@ -33,9 +33,17 @@ class KasirController
         return view('kasir', ['shift' => $s, 'produk' => $s ? $this->dataProduk() : [], 'kategori' => Kategori::where('jenis', 'produk')->whereHas('produk', fn ($q) => $q->where('aktif', true))->orderBy('nama')->get(['id', 'nama'])]);
     }
 
+    /** Setiap satuan menjadi satu tombol di kasir, tetapi stoknya tetap satu. */
     private function dataProduk()
     {
-        return Produk::where('aktif', true)->orderBy('nama')->get()->map(fn ($p) => ['id' => $p->id, 'nama' => $p->nama, 'sku' => $p->sku, 'harga' => $p->harga, 'stok' => $p->lacak_stok ? $p->stok : null, 'kategori' => $p->kategori_id, 'foto' => $p->foto()]);
+        return Produk::where('aktif', true)->with('satuanLain')->orderBy('nama')->get()->flatMap(function ($p) {
+            $dasar = ['produk' => $p->id, 'kategori' => $p->kategori_id, 'foto' => $p->foto(), 'stok' => $p->lacak_stok ? $p->stok : null, 'dasar' => $p->satuan, 'grosir' => null, 'min' => null];
+
+            return [
+                [...$dasar, 'id' => (string) $p->id, 'nama' => $p->nama, 'satuan' => $p->satuan, 'isi' => 1, 'sku' => $p->sku, 'harga' => $p->harga, 'grosir' => $p->harga_grosir, 'min' => $p->min_grosir],
+                ...$p->satuanLain->map(fn ($s) => [...$dasar, 'id' => $p->id.':'.$s->id, 'nama' => $p->nama.' ('.$s->nama.')', 'satuan' => $s->nama, 'isi' => $s->isi, 'sku' => $s->sku, 'harga' => $s->harga]),
+            ];
+        })->values();
     }
 
     public function produk(Request $r)
@@ -73,9 +81,9 @@ class KasirController
     {
         $this->izin($r);
         $d = $r->validate([
-            'kunci' => 'required|string|min:8|max:60', 'item' => 'required|array|min:1|max:200', 'item.*.id' => 'required|integer|distinct', 'item.*.jumlah' => 'required|integer|between:1,9999',
-            'metode' => ['required', Rule::in(config('cms.metode_kasir'))], 'diskon' => 'required|integer|min:0', 'dibayar' => 'required|integer|min:0', 'total' => 'required|integer|min:0',
-            'nama' => 'nullable|string|max:100', 'catatan' => 'nullable|string|max:500',
+            'kunci' => 'required|string|min:8|max:60', 'item' => 'required|array|min:1|max:200', 'item.*.id' => ['required', 'regex:/^\d{1,18}(:\d{1,18})?$/', 'distinct'], 'item.*.jumlah' => 'required|integer|between:1,9999',
+            'metode' => ['required', Rule::in((array) atur('metode_kasir', ['tunai']))], 'diskon' => 'required|integer|min:0', 'dibayar' => 'required|integer|min:0', 'total' => 'required|integer|min:0',
+            'nama' => 'nullable|string|max:100', 'telepon' => 'nullable|string|max:25', 'jatuh_tempo' => 'nullable|date_format:Y-m-d', 'catatan' => 'nullable|string|max:500',
         ]);
         $kunci = $r->user()->id.':'.$d['kunci'];
         $lama = fn () => Pesanan::where('kunci_unik', $kunci)->first();
@@ -87,9 +95,9 @@ class KasirController
                     $s = ShiftKasir::where('user_id', $r->user()->id)->whereNull('ditutup')->lockForUpdate()->first();
                     abort_unless((bool) $s, 409, 'Shift belum dibuka.');
 
-                    return Penjualan::buat('kasir', collect($d['item'])->mapWithKeys(fn ($i) => [(int) $i['id'] => (int) $i['jumlah']])->all(), [
+                    return Penjualan::buat('kasir', collect($d['item'])->mapWithKeys(fn ($i) => [(string) $i['id'] => (int) $i['jumlah']])->all(), [
                         'kunci_unik' => $kunci, 'user_id' => $r->user()->id, 'shift_id' => $s->id, 'metode' => $d['metode'], 'diskon' => $d['diskon'], 'dibayar' => $d['dibayar'],
-                        'total_layar' => $d['total'], 'nama' => $d['nama'] ?? null, 'catatan' => $d['catatan'] ?? null,
+                        'total_layar' => $d['total'], 'nama' => $d['nama'] ?? null, 'telepon' => $d['telepon'] ?? null, 'jatuh_tempo' => $d['metode'] === 'tempo' ? ($d['jatuh_tempo'] ?? null) : null, 'catatan' => $d['catatan'] ?? null,
                     ]);
                 });
             } catch (UniqueConstraintViolationException $e) {

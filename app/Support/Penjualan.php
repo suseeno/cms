@@ -13,7 +13,7 @@ use Illuminate\Validation\ValidationException;
 class Penjualan
 {
     /**
-     * @param  array<int,int>  $keranjang  id produk => jumlah
+     * @param  array<int|string,int>  $keranjang  "id produk" atau "id produk:id satuan" => jumlah
      */
     public static function buat(string $sumber, array $keranjang, array $data): Pesanan
     {
@@ -22,21 +22,29 @@ class Penjualan
         }
 
         return DB::transaction(function () use ($sumber, $keranjang, $data) {
+            $pecah = fn ($kunci) => array_map('intval', array_pad(explode(':', (string) $kunci, 2), 2, 0));
             // Dikunci berurutan supaya dua transaksi bersamaan tidak menjual stok yang sama.
-            $produk = Produk::whereKey(array_keys($keranjang))->where('aktif', true)
+            $produk = Produk::whereKey(array_unique(array_map(fn ($k) => $pecah($k)[0], array_keys($keranjang))))->where('aktif', true)
                 ->when($sumber === 'online', fn ($q) => $q->where('tampil_toko', true))
                 ->orderBy('id')->lockForUpdate()->get()->keyBy('id');
+            $produk->load('satuanLain');
 
             $item = [];
-            foreach ($keranjang as $id => $jumlah) {
+            $pakai = [];
+            foreach ($keranjang as $kunci => $jumlah) {
+                [$id, $satuanId] = $pecah($kunci);
                 $p = $produk[$id] ?? static::tolak('Ada produk yang sudah tidak dijual. Muat ulang halaman lalu coba lagi.');
+                $s = $satuanId ? ($p->satuanLain->firstWhere('id', $satuanId) ?? static::tolak("Satuan {$p->nama} berubah. Muat ulang halaman lalu coba lagi.")) : null;
                 if ($jumlah < 1) {
                     static::tolak("Jumlah {$p->nama} tidak valid.");
                 }
-                if ($p->lacak_stok && $p->stok < $jumlah) {
-                    static::tolak("Stok {$p->nama} tersisa ".max(0, $p->stok).'.');
+                $isi = $s->isi ?? 1;
+                $harga = $s->harga ?? $p->hargaUntuk($jumlah);
+                $pakai[$id] = ($pakai[$id] ?? 0) + $jumlah * $isi;
+                if ($p->lacak_stok && $p->stok < $pakai[$id]) {
+                    static::tolak("Stok {$p->nama} tersisa ".max(0, $p->stok).($p->satuan === 'pcs' ? '' : ' '.$p->satuan).'.');
                 }
-                $item[] = ['produk_id' => $p->id, 'nama' => $p->nama, 'harga' => $p->harga, 'harga_modal' => $p->harga_modal, 'jumlah' => $jumlah, 'subtotal' => $p->harga * $jumlah];
+                $item[] = ['produk_id' => $p->id, 'nama' => $p->nama, 'satuan' => $s->nama ?? $p->satuan, 'isi' => $isi, 'harga' => $harga, 'harga_modal' => $p->harga_modal * $isi, 'jumlah' => $jumlah, 'subtotal' => $harga * $jumlah];
             }
 
             $hitung = static::hitung(array_sum(array_column($item, 'subtotal')), $data['diskon'] ?? 0, $data['ongkir'] ?? 0);
@@ -46,12 +54,16 @@ class Penjualan
             unset($data['total_layar'], $data['diskon'], $data['ongkir']);
 
             if ($sumber === 'kasir') {
-                $dibayar = $data['metode'] === 'tunai' ? (int) ($data['dibayar'] ?? 0) : $hitung['total'];
-                if ($dibayar < $hitung['total']) {
+                $tempo = $data['metode'] === 'tempo';
+                if ($tempo && blank($data['nama'] ?? null)) {
+                    static::tolak('Isi nama pelanggan untuk pembayaran tempo.');
+                }
+                $dibayar = $data['metode'] === 'tunai' ? (int) ($data['dibayar'] ?? 0) : ($tempo ? 0 : $hitung['total']);
+                if (! $tempo && $dibayar < $hitung['total']) {
                     static::tolak('Uang yang diterima masih kurang.');
                 }
                 $data['dibayar'] = $dibayar;
-                $data['kembalian'] = $dibayar - $hitung['total'];
+                $data['kembalian'] = max(0, $dibayar - $hitung['total']);
             }
 
             $pesanan = Pesanan::create([...$data, ...$hitung, 'sumber' => $sumber, 'token' => Str::random(40), 'status' => $sumber === 'kasir' ? 'selesai' : 'menunggu']);
@@ -59,7 +71,7 @@ class Penjualan
             $pesanan->item()->createMany($item);
 
             foreach ($item as $i) {
-                static::mutasi($produk[$i['produk_id']], -$i['jumlah'], 'Penjualan '.$pesanan->nomor, $pesanan->id);
+                static::mutasi($produk[$i['produk_id']], -$i['jumlah'] * $i['isi'], 'Penjualan '.$pesanan->nomor, $pesanan->id);
             }
 
             return $pesanan;
@@ -86,7 +98,7 @@ class Penjualan
             if ($status === 'batal') {
                 foreach ($kini->item()->orderBy('produk_id')->get() as $i) {
                     if ($p = Produk::whereKey($i->produk_id)->lockForUpdate()->first()) {
-                        static::mutasi($p, $i->jumlah, 'Pembatalan '.$kini->nomor, $kini->id);
+                        static::mutasi($p, $i->jumlah * $i->isi, 'Pembatalan '.$kini->nomor, $kini->id);
                     }
                 }
             }

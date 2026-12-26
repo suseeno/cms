@@ -16,15 +16,24 @@ Selesai. Panel admin ada di `/admin` dan layar kasir di `/kasir`. Untuk website 
 
 Pakai HTTPS. Di Nginx, `.htaccess` tidak berlaku: domain wajib diarahkan ke folder `public`.
 
-## Menyesuaikan isi
+## Menyesuaikan dengan website yang dibuat
 
-- **Pengaturan > Modul**: nyalakan atau matikan website, blog, toko, dan kasir.
-- **Penyusun menu**: menu atas, menu bawah, submenu, serta nama dan urutan menu panel admin.
+- **Jenis website**: 21 jenis siap pakai, antara lain company profile, PMB/PPDB, toko bangunan, restoran, klinik, properti, travel, desa, dan acara. Bisa diganti kapan saja.
+- **Pembuat formulir**: PMB, booking, reservasi, atau formulir lain. Kolomnya bebas, ada unggah berkas, kuota, jadwal buka, tahapan status, dan cek status oleh pengirim.
 - **Tipe konten**: buat jenis isi sendiri (Properti, Dokter, Lowongan) lengkap dengan kolomnya.
-- **Halaman**: susun dari blok.
-- **Pengaturan > Identitas**: matikan "Sembunyikan dari Google" kalau website sudah siap.
+- **Halaman**: susun dari blok. **Penyusun menu**: atur menu website dan menu panel admin.
+- **Produk**: satu stok dengan banyak satuan (pcs, dus, sak), harga grosir, dan pembayaran tempo di kasir.
+- **Pengaturan**: modul, warna, huruf, istilah, kontak, dan cara bayar. Matikan "Sembunyikan dari Google" kalau website sudah siap.
 
-Jenis website baru ditambahkan di `config/cms.php`, bagian `jenis`.
+### Memakai susunan sendiri untuk website berikutnya
+
+Di **Jenis website**, tekan **Unduh susunan ini**. Berkas `.json` itu bisa dipilih di halaman pemasangan website baru, atau lewat **Pakai berkas susunan** di website yang sudah ada. Produk, artikel, foto, dan data pendaftar tidak ikut.
+
+Jenis bawaan ada di `config/jenis.php` dengan format yang sama.
+
+## Memperbarui versi
+
+Cadangkan dulu, lalu timpa berkas lama dengan paket baru tanpa menghapus `.env`, `storage`, dan `public/media`. Database diperbarui sendiri saat website dibuka.
 
 ## Mengembangkan
 

@@ -1,0 +1,8 @@
+<x-rangka :judul="$k->formulir->nama" :sembunyi="true"><div class="wadah bagian"><div class="mx-auto max-w-2xl">
+@if(session('baru'))<p class="kabar mb-8 print:hidden" role="status">Terkirim. Simpan nomor di bawah ini atau cetak halamannya.</p>@endif
+<p class="text-redup">{{ $k->formulir->nama }}</p><h1 class="judul mt-1 tabular-nums">{{ $k->nomor }}</h1>
+<dl class="kabar mt-6 grid gap-1 p-5"><dt class="text-sm text-redup">Status</dt><dd class="text-xl font-semibold">{{ $k->status }}</dd>@if($k->catatan)<dt class="mt-3 text-sm text-redup">Catatan</dt><dd class="whitespace-pre-line">{{ $k->catatan }}</dd>@endif</dl>
+@if($k->formulir->pesan_selesai)<p class="mt-6 whitespace-pre-line">{{ $k->formulir->pesan_selesai }}</p>@endif
+<dl class="mt-8 border-t border-garis">@foreach($k->formulir->kolom ?? [] as $c)@if($c['jenis'] === 'bagian')</dl><h2 class="mt-8 text-xl">{{ $c['label'] }}</h2><dl class="mt-3 border-t border-garis">@elseif(filled($t = $k->teks($c)))<div class="grid gap-x-6 border-b border-garis py-2.5 sm:grid-cols-[14rem_1fr]"><dt class="text-redup">{{ $c['label'] }}</dt><dd class="whitespace-pre-line wrap-anywhere">{{ $t }}</dd></div>@endif @endforeach</dl>
+<p class="mt-6 text-sm text-redup">Dikirim {{ $k->created_at->translatedFormat('j F Y, H:i') }}</p>
+<div class="mt-8 flex flex-wrap gap-3 print:hidden"><button class="tombol" onclick="print()">Cetak bukti</button>@if(atur('whatsapp'))<a class="tombol-garis" target="_blank" rel="noopener" href="{{ tautan_wa(atur('whatsapp'), 'Halo, saya ingin bertanya tentang '.$k->formulir->nama.' nomor '.$k->nomor.'.') }}">Tanya lewat WhatsApp</a>@endif</div></div></div></x-rangka>

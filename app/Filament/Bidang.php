@@ -18,6 +18,18 @@ use Illuminate\Support\Str;
 /** Isian yang dipakai berulang di panel admin, termasuk semua blok penyusun halaman. */
 class Bidang
 {
+    const IKON = [
+        'heroicon-o-squares-2x2' => 'Kotak', 'heroicon-o-briefcase' => 'Koper', 'heroicon-o-photo' => 'Foto', 'heroicon-o-academic-cap' => 'Topi toga',
+        'heroicon-o-user-group' => 'Orang', 'heroicon-o-home-modern' => 'Rumah', 'heroicon-o-building-office' => 'Gedung', 'heroicon-o-calendar-days' => 'Kalender',
+        'heroicon-o-cake' => 'Makanan', 'heroicon-o-wrench-screwdriver' => 'Perkakas', 'heroicon-o-heart' => 'Hati', 'heroicon-o-map-pin' => 'Lokasi',
+        'heroicon-o-truck' => 'Kendaraan', 'heroicon-o-document-text' => 'Dokumen', 'heroicon-o-star' => 'Bintang', 'heroicon-o-trophy' => 'Piala',
+        'heroicon-o-book-open' => 'Buku', 'heroicon-o-clipboard-document-list' => 'Daftar isian', 'heroicon-o-ticket' => 'Tiket', 'heroicon-o-banknotes' => 'Uang',
+    ];
+
+    const KOLOM = ['teks' => 'Teks pendek', 'paragraf' => 'Paragraf', 'angka' => 'Angka', 'harga' => 'Harga', 'tanggal' => 'Tanggal', 'pilihan' => 'Pilihan', 'ya' => 'Ya / tidak', 'tautan' => 'Tautan'];
+
+    const BLOK = ['hero', 'teks', 'gambar_teks', 'daftar', 'angka', 'galeri', 'testimoni', 'tanya', 'entri', 'formulir', 'artikel', 'produk', 'ajakan', 'video', 'kontak'];
+
     public static function judul(string $nama = 'judul', string $label = 'Judul'): TextInput
     {
         return TextInput::make($nama)->label($label)->required()->maxLength(255)->live(onBlur: true)
@@ -80,6 +92,7 @@ class Bidang
             $b('testimoni', 'Testimoni', 'heroicon-o-chat-bubble-left-right', [$penuh($j()), $penuh(Repeater::make('butir')->label('Testimoni')->helperText('Isi hanya dengan ucapan asli dan seizin orangnya.')->schema([Textarea::make('kutipan')->required()->rows(3)->maxLength(600)->columnSpanFull(), TextInput::make('nama')->required()->maxLength(100), TextInput::make('peran')->label('Keterangan')->maxLength(100)])->columns(2)->addActionLabel('Tambah testimoni')->defaultItems(0))]),
             $b('tanya', 'Tanya jawab', 'heroicon-o-question-mark-circle', [$penuh($j()), $penuh(Repeater::make('butir')->label('Pertanyaan')->schema([TextInput::make('tanya')->label('Pertanyaan')->required()->maxLength(200), Textarea::make('jawab')->label('Jawaban')->required()->rows(3)->maxLength(2000)])->addActionLabel('Tambah pertanyaan'))]),
             $b('entri', 'Tipe konten', 'heroicon-o-rectangle-stack', [$j(), Select::make('tipe')->label('Ambil dari')->options(fn () => TipeKonten::orderBy('urutan')->pluck('nama', 'id'))->required(), $jumlah(6)]),
+            modul('formulir') ? $b('formulir', 'Formulir', 'heroicon-o-clipboard-document-list', [$j(), Select::make('formulir')->label('Formulir')->options(fn () => \App\Models\Formulir::orderBy('urutan')->pluck('nama', 'id'))->required()]) : null,
             modul('blog') ? $b('artikel', 'Artikel terbaru', 'heroicon-o-newspaper', [$j(), $jumlah(3)]) : null,
             modul('toko') ? $b('produk', 'Produk', 'heroicon-o-shopping-bag', [$j(), $jumlah(8), Select::make('kategori')->label('Kategori')->placeholder('Semua kategori')->options(fn () => \App\Models\Kategori::where('jenis', 'produk')->pluck('nama', 'id'))]) : null,
             $b('ajakan', 'Ajakan', 'heroicon-o-megaphone', [$penuh($j()->required()), $penuh($t()), ...$tombol()]),

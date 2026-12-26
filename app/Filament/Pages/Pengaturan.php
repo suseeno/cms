@@ -12,8 +12,6 @@ use Filament\Schemas\Components\Section;
 use Filament\Schemas\Components\Tabs;
 use Filament\Schemas\Components\Tabs\Tab;
 use Filament\Schemas\Schema;
-use App\Support\Pemasang;
-use Filament\Actions\Action;
 
 class Pengaturan extends Page
 {
@@ -39,7 +37,7 @@ class Pengaturan extends Page
 
     public function mount(): void
     {
-        $this->form->fill(collect(Simpanan::semua())->except(['menu_utama', 'menu_kaki', 'menu_admin', 'jenis'])->all());
+        $this->form->fill(collect(Simpanan::semua())->except(['menu_utama', 'menu_kaki', 'menu_admin', 'jenis', 'versi'])->all());
     }
 
     public function form(Schema $schema): Schema
@@ -63,6 +61,10 @@ class Pengaturan extends Page
                 F\Select::make('huruf')->options(['modern' => 'Modern (Inter)', 'ramah' => 'Ramah (Plus Jakarta Sans)', 'klasik' => 'Klasik (Source Serif)'])->required()->selectablePlaceholder(false),
                 F\Select::make('sudut')->label('Bentuk sudut')->options(['tajam' => 'Tajam', 'lembut' => 'Lembut', 'bulat' => 'Bulat'])->required()->selectablePlaceholder(false),
             ]),
+            Tab::make('Istilah')->columns(2)->schema([
+                $teks('label_toko', 'Nama bagian toko', 40)->required()->placeholder('Toko, Menu, Katalog')->visible(fn () => modul('toko')),
+                $teks('label_blog', 'Nama bagian blog', 40)->required()->placeholder('Berita, Pengumuman, Artikel')->visible(fn () => modul('blog')),
+            ])->visible(fn () => modul('toko') || modul('blog')),
             Tab::make('Kontak')->columns(2)->schema([
                 $teks('telepon', 'Telepon', 30), $teks('whatsapp', 'WhatsApp', 30)->placeholder('08...'), $teks('email', 'Email')->email(), $teks('jam', 'Jam buka'),
                 F\Textarea::make('alamat')->rows(2)->maxLength(500)->columnSpanFull(),
@@ -73,6 +75,7 @@ class Pengaturan extends Page
                 F\TextInput::make('pajak')->label('Pajak')->numeric()->minValue(0)->maxValue(100)->suffix('%')->required()->helperText('Isi 0 kalau harga sudah termasuk pajak.'),
                 Bidang::rupiah('ongkir', 'Ongkos kirim toko online')->required(),
                 F\CheckboxList::make('metode_toko')->label('Cara bayar di toko online')->options(array_intersect_key(config('cms.metode'), array_flip(['transfer', 'qris', 'cod', 'whatsapp'])))->required(),
+                F\CheckboxList::make('metode_kasir')->label('Cara bayar di kasir')->options(array_intersect_key(config('cms.metode'), array_flip(['tunai', 'qris', 'debit', 'transfer', 'tempo'])))->required()->visible(fn () => modul('kasir')),
                 F\Textarea::make('rekening')->label('Petunjuk transfer / QRIS')->rows(4)->maxLength(1000)->placeholder("Nama bank, nomor rekening, atas nama"),
                 $teks('struk_kaki', 'Kalimat penutup struk'),
                 F\Select::make('lebar_struk')->options(['58' => '58 mm', '80' => '80 mm'])->required()->selectablePlaceholder(false),
@@ -85,17 +88,5 @@ class Pengaturan extends Page
         Simpanan::simpan($this->form->getState());
         Notification::make()->success()->title('Pengaturan disimpan')->send();
         $this->redirect(static::getUrl());
-    }
-
-    protected function getHeaderActions(): array
-    {
-        return [Action::make('jenis')->label('Ganti jenis website')->color('gray')
-            ->modalDescription('Modul, halaman, dan tipe konten yang belum ada akan ditambahkan. Isi yang sudah ada tidak dihapus.')
-            ->schema([F\Radio::make('jenis')->hiddenLabel()->options(collect(config('cms.jenis'))->map(fn ($j) => $j['nama'])->all())->descriptions(collect(config('cms.jenis'))->map(fn ($j) => $j['ket'])->all())->default(atur('jenis'))->required()])
-            ->action(function (array $data) {
-                Pemasang::terapkan($data['jenis']);
-                Notification::make()->success()->title('Jenis website diterapkan')->body('Tambahkan halaman baru ke menu lewat Penyusun menu bila perlu.')->send();
-                $this->redirect(static::getUrl());
-            })];
     }
 }

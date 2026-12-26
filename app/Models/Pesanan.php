@@ -34,6 +34,16 @@ class Pesanan extends Model
         $q->whereIn('status', ['diproses', 'dikirim', 'selesai']);
     }
 
+    protected function casts(): array
+    {
+        return ['jatuh_tempo' => 'date', 'dilunasi' => 'datetime'];
+    }
+
+    public function belumLunas(): bool
+    {
+        return $this->metode === 'tempo' && ! $this->dilunasi && $this->status !== 'batal';
+    }
+
     public function labelStatus(): string
     {
         return config("cms.status.{$this->status}", $this->status);

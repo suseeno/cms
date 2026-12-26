@@ -48,7 +48,7 @@ class TipeKontenResource extends Resource
             Section::make('Tipe konten')->columnSpanFull()->columns(2)->description('Buat jenis isi apa pun yang dibutuhkan website, misalnya Layanan, Properti, Dokter, atau Lowongan. Tiap tipe punya menu sendiri di panel ini.')->schema([
                 Bidang::judul('nama', 'Nama'),
                 Bidang::slug()->rule(Bidang::slugBebas()),
-                F\Select::make('ikon')->options(self::IKON)->default('heroicon-o-squares-2x2')->required()->selectablePlaceholder(false),
+                F\Select::make('ikon')->options(Bidang::IKON)->default('heroicon-o-squares-2x2')->required()->selectablePlaceholder(false),
                 F\TextInput::make('urutan')->integer()->minValue(0)->default(0)->required(),
                 F\Textarea::make('deskripsi')->label('Kalimat pembuka di website')->rows(2)->maxLength(300)->columnSpanFull(),
                 F\Toggle::make('halaman_detail')->label('Tiap isi punya halaman sendiri')->default(true),
@@ -57,7 +57,7 @@ class TipeKontenResource extends Resource
                 F\Repeater::make('kolom')->hiddenLabel()->addActionLabel('Tambah kolom')->reorderableWithButtons()->defaultItems(0)->columns(4)->schema([
                     F\TextInput::make('label')->label('Nama kolom')->required()->maxLength(60)->live(onBlur: true)->afterStateUpdated(fn ($set, $get, $state) => blank($get('kunci')) ? $set('kunci', Str::slug((string) $state, '_')) : null),
                     F\TextInput::make('kunci')->required()->regex('/^[a-z][a-z0-9_]*$/')->distinct()->maxLength(60)->helperText('Jangan diubah setelah ada isinya.'),
-                    F\Select::make('jenis')->options(['teks' => 'Teks pendek', 'paragraf' => 'Paragraf', 'angka' => 'Angka', 'harga' => 'Harga', 'tanggal' => 'Tanggal', 'pilihan' => 'Pilihan', 'ya' => 'Ya / tidak', 'tautan' => 'Tautan'])->default('teks')->required()->live()->selectablePlaceholder(false),
+                    F\Select::make('jenis')->options(Bidang::KOLOM)->default('teks')->required()->live()->selectablePlaceholder(false),
                     F\TagsInput::make('pilihan')->label('Daftar pilihan')->placeholder('Ketik lalu Enter')->visible(fn ($get) => $get('jenis') === 'pilihan')->required(),
                 ]),
             ]),
@@ -73,12 +73,6 @@ class TipeKontenResource extends Resource
         ])->recordActions([Actions\EditAction::make(), Actions\DeleteAction::make()->modalDescription('Semua isi di dalam tipe konten ini ikut terhapus dan tidak bisa dikembalikan.')]);
     }
 
-    const IKON = [
-        'heroicon-o-squares-2x2' => 'Kotak', 'heroicon-o-briefcase' => 'Koper', 'heroicon-o-photo' => 'Foto', 'heroicon-o-academic-cap' => 'Topi toga',
-        'heroicon-o-user-group' => 'Orang', 'heroicon-o-home-modern' => 'Rumah', 'heroicon-o-building-office' => 'Gedung', 'heroicon-o-calendar-days' => 'Kalender',
-        'heroicon-o-cake' => 'Makanan', 'heroicon-o-wrench-screwdriver' => 'Perkakas', 'heroicon-o-heart' => 'Hati', 'heroicon-o-map-pin' => 'Lokasi',
-        'heroicon-o-truck' => 'Kendaraan', 'heroicon-o-document-text' => 'Dokumen', 'heroicon-o-star' => 'Bintang', 'heroicon-o-trophy' => 'Piala',
-    ];
 
     public static function getPages(): array
     {

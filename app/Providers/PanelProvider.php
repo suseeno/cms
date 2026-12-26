@@ -40,7 +40,7 @@ class PanelProvider extends \Filament\PanelProvider
             ->discoverPages(in: app_path('Filament/Pages'), for: 'App\Filament\Pages')
             ->discoverWidgets(in: app_path('Filament/Widgets'), for: 'App\Filament\Widgets')
             ->pages([Dashboard::class])
-            ->navigationGroups(['Isi website', 'Penjualan', 'Sistem'])
+            ->navigationGroups(['Data masuk', 'Isi website', 'Penjualan', 'Sistem'])
             ->navigationItems(MenuAdmin::tautan())
             ->middleware([
                 EncryptCookies::class, AddQueuedCookiesToResponse::class, StartSession::class, AuthenticateSession::class,

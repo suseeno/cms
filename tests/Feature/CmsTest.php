@@ -21,7 +21,7 @@ class CmsTest extends TestCase
 {
     public static function semuaJenis(): array
     {
-        return array_map(fn ($j) => [$j], ['perusahaan', 'toko', 'kasir', 'toko_kasir', 'blog', 'sekolah', 'kustom']);
+        return array_map(fn ($j) => [$j], array_keys(require __DIR__.'/../../config/jenis.php'));
     }
 
     #[DataProvider('semuaJenis')]
@@ -29,15 +29,19 @@ class CmsTest extends TestCase
     {
         $this->jenis($j);
         $j === 'kasir' ? $this->get('/')->assertRedirect('/kasir') : $this->get('/')->assertOk();
-        foreach (Halaman::where('beranda', false)->get()->concat(TipeKonten::all()) as $h) {
+        foreach (Halaman::where('beranda', false)->get()->concat(TipeKonten::all())->concat(\App\Models\Formulir::all()) as $h) {
             $this->get($h->url())->assertOk();
         }
         foreach (['blog', 'toko'] as $m) {
             $this->get("/$m")->assertStatus(modul($m) ? 200 : 404);
         }
         $this->actingAs($this->akun('admin'));
-        foreach (['', '/pengaturan', '/menu', '/pengguna'] as $u) {
+        foreach (['', '/pengaturan', '/menu', '/pengguna', '/jenis'] as $u) {
             $this->get('/admin'.$u)->assertOk();
+        }
+        foreach (\App\Models\Formulir::all() as $f) {
+            $this->get('/admin/kiriman?formulir='.$f->id)->assertOk();
+            $this->get('/admin/formulir/'.$f->id.'/edit')->assertOk();
         }
         $this->get('/admin/produk')->assertStatus(modul('toko') || modul('kasir') ? 200 : 403);
         $this->get('/kasir')->assertStatus(modul('kasir') ? 200 : 404);

@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Artikel;
 use App\Models\Entri;
+use App\Models\Formulir;
 use App\Models\Halaman;
 use App\Models\Kategori;
 use App\Models\PesanMasuk;
@@ -74,7 +75,7 @@ class SitusController
         if (modul('situs')) {
             $u = $u->concat(Halaman::terbit()->get())->concat(TipeKonten::all())->concat(Entri::terbit()->whereRelation('tipe', 'halaman_detail', true)->with('tipe')->get());
         }
-        $u = $u->concat(modul('blog') ? Artikel::terbit()->get() : [])->concat(modul('toko') ? Produk::toko()->get() : []);
+        $u = $u->concat(modul('blog') ? Artikel::terbit()->get() : [])->concat(modul('toko') ? Produk::toko()->get() : [])->concat(modul('formulir') ? Formulir::where('aktif', true)->get() : []);
 
         return response('<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'.$u->map(fn ($m) => '<url><loc>'.e(url($m->url())).'</loc></url>')->implode('').'</urlset>', 200, ['Content-Type' => 'application/xml']);
     }

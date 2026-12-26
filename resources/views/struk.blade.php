@@ -3,7 +3,8 @@
 <body><nav><button onclick="print()">Cetak</button></nav><main><div class="t"><h1>{{ atur('nama_situs') }}</h1>@if(atur('alamat'))<p>{{ atur('alamat') }}</p>@endif @if(atur('telepon'))<p>{{ atur('telepon') }}</p>@endif</div><div class="g"></div>
 @if($p->status === 'batal')<p class="batal">DIBATALKAN</p>@endif
 <p>{{ $p->nomor }}</p><p>{{ $p->created_at->format('d/m/Y H:i') }}@if($p->kasir), {{ $p->kasir->name }}@endif</p>@if($p->nama)<p>{{ $p->nama }}@if($p->telepon), {{ $p->telepon }}@endif</p>@endif @if($p->alamat)<p>{{ $p->alamat }}</p>@endif<div class="g"></div>
-@foreach($p->item as $i)<p>{{ $i->nama }}</p><p class="b"><span>{{ $i->jumlah }} x {{ number_format($i->harga, 0, ',', '.') }}</span><span>{{ number_format($i->subtotal, 0, ',', '.') }}</span></p>@endforeach<div class="g"></div>
+@foreach($p->item as $i)<p>{{ $i->nama }}</p><p class="b"><span>{{ $i->jumlah }} {{ $i->satuan }} x {{ number_format($i->harga, 0, ',', '.') }}</span><span>{{ number_format($i->subtotal, 0, ',', '.') }}</span></p>@endforeach<div class="g"></div>
 @foreach([['Subtotal', $p->subtotal], ['Diskon', -$p->diskon], ['Pajak', $p->pajak], ['Ongkir', $p->ongkir]] as [$l, $n])@if($n)<p class="b"><span>{{ $l }}</span><span>{{ number_format($n, 0, ',', '.') }}</span></p>@endif @endforeach
 <p class="b"><b>TOTAL</b><b>{{ rupiah($p->total) }}</b></p><p class="b"><span>{{ $p->labelMetode() }}</span><span>{{ $p->dibayar ? number_format($p->dibayar, 0, ',', '.') : '' }}</span></p>@if($p->kembalian)<p class="b"><span>Kembali</span><span>{{ number_format($p->kembalian, 0, ',', '.') }}</span></p>@endif
+@if($p->belumLunas())<p class="batal">BELUM LUNAS{{ $p->jatuh_tempo ? ', TEMPO '.$p->jatuh_tempo->format('d/m/Y') : '' }}</p>@endif
 @if(atur('struk_kaki'))<div class="g"></div><p class="t">{{ atur('struk_kaki') }}</p>@endif</main>@if(request()->boolean('cetak'))<script>addEventListener('load', () => print())</script>@endif</body></html>
