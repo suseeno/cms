@@ -1,6 +1,6 @@
 """Mengubah CMS yang sedang berjalan (berisi data demo) menjadi berkas statis di docs/ untuk GitHub Pages.
 
-Pakai: python3 demo/buat.py <folder aplikasi> <email> <kata sandi>   (aplikasi berjalan di 127.0.0.1:8123)
+Pakai: python3 demo/buat.py <folder aplikasi> <email> <kata sandi> [alamat dasar, bawaan /cms]   (aplikasi berjalan di 127.0.0.1:8123)
 """
 import html
 import http.cookiejar
@@ -8,14 +8,15 @@ import json
 import re
 import shutil
 import sys
+import urllib.error
 import urllib.parse
 import urllib.request
 from pathlib import Path
 
-ASAL, DASAR = 'http://127.0.0.1:8123', '/cms'
+ASAL, DASAR = 'http://127.0.0.1:8123', (sys.argv[4] if len(sys.argv) > 4 else '/cms')
 AKAR = Path(__file__).resolve().parent.parent
 APP, EMAIL, SANDI = Path(sys.argv[1]), sys.argv[2], sys.argv[3]
-KELUAR = AKAR / 'docs'
+KELUAR = AKAR / 'docs' / DASAR.removeprefix('/cms').strip('/')
 buka = urllib.request.build_opener(urllib.request.ProxyHandler({}), urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar()))
 
 
@@ -48,7 +49,7 @@ def tulis_ulang(s):
     s = re.sub(r'\b(href|src|action)="([^"]*)"', tautan, s)
     s = s.replace(ASAL, DASAR)
     # Alamat foto di dalam data JavaScript, dengan garis miring yang mungkin di-escape.
-    return re.sub(r'(?<!/cms)(\\*)/media(\\*)/demo', lambda m: f'{m[1]}/cms{m[1]}/media{m[2]}/demo', s)
+    return re.sub(r'(?<!' + DASAR + r')(\\*)/media(\\*)/demo', lambda m: ''.join(f'{m[1]}/{x}' for x in DASAR.strip('/').split('/')) + f'{m[1]}/media{m[2]}/demo', s)
 
 
 # Masuk lewat formulir kasir/admin memakai jalur login biasa.
@@ -65,7 +66,7 @@ kategori = {}
 slug = {}
 for h in re.findall(r'href="(?:' + re.escape(ASAL) + r')?/toko/([a-z0-9-]+)"', ambil('/toko')[0].decode()):
     d = ambil('/toko/' + h)[0].decode()
-    i = int(re.search(r'name="produk" value="(\d+)"', d)[1])
+    i = int(re.search(r'name="produk"(?: value="|[^>]*><option value=")(\d+)"', d)[1])
     slug[i] = h
     k = re.search(r'/toko\?kategori=([a-z0-9-]+)"', d)
     kategori[i] = k[1] if k else None
@@ -75,8 +76,12 @@ ambil('/keranjang', urllib.parse.urlencode({'_token': tk, 'produk': i, 'jumlah':
 for p in produk:
     p.update(slug=slug.get(p['produk']), kategori_slug=kategori.get(p['produk']), foto=p['foto'] and DASAR + p['foto'])
 
+NAMA = html.unescape(re.search(r'<title>(?:Toko|Menu)? ?\|? ?([^<|]+)', ambil('/toko')[0].decode())[1]).strip()
+o = re.search(r'Ongkos kirim</dt><dd[^>]*>Rp([\d.]+)', ambil('/checkout')[0].decode())
+ONGKIR = int(o[1].replace('.', '')) if o else 0
+
 shutil.rmtree(KELUAR, ignore_errors=True)
-KELUAR.mkdir()
+KELUAR.mkdir(parents=True)
 antre, sudah, aset = ['/', '/toko', '/blog', '/keranjang', '/checkout', '/kasir', '/admin'], set(), set()
 while antre:
     u = antre.pop(0)
@@ -84,7 +89,12 @@ while antre:
     if kunci in sudah:
         continue
     sudah.add(kunci)
-    b, akhir, _ = ambil(u)
+    try:
+        b, akhir, _ = ambil(u)
+    except urllib.error.HTTPError as x:
+        if u == '/blog' and x.code == 404:  # modul blog tidak dipakai
+            continue
+        raise
     s = b.decode()
     for x in re.findall(r'\b(?:href|x-load-src|src)="([^"]+)"', s) + [y.replace('\\/', '/') for y in re.findall(re.escape(ASAL.replace('/', '\\/')) + r'[^"\']+?\.(?:js|css)[^"\']*', s)]:
         x = html.unescape(x).split('#')[0]
@@ -94,13 +104,13 @@ while antre:
         p = urllib.parse.urlsplit(x)
         if re.search(r'\.\w{2,5}$', p.path):
             aset.add(x)
-        elif re.match(r'/(struk|bukti|admin/login|admin/logout|media)', p.path):
+        elif re.match(r'/(struk|bukti|berkas|kiriman|admin/login|admin/logout|media)', p.path):
             continue
         elif not p.query or 'tipe=' in p.query:
             antre.append(x)
     s = tulis_ulang(s)
     s = re.sub(r'(<meta name="csrf-token" content=|name="_token" value=|data-csrf=)"[^"]*"', r'\1"demo"', s).replace(csrf, 'demo')
-    kepala = f'<meta name="robots" content="noindex"><script>window.DEMO_PRODUK={json.dumps(produk, ensure_ascii=False).replace("<", chr(92) + "u003c")}</script><script src="{DASAR}/demo.js"></script>'
+    kepala = f'<meta name="robots" content="noindex"><script>window.DEMO={json.dumps(dict(dasar=DASAR, nama=NAMA, ongkir=ONGKIR))};window.DEMO_PRODUK={json.dumps(produk, ensure_ascii=False).replace("<", chr(92) + "u003c")}</script><script src="{DASAR}/demo.js"></script>'
     s = re.sub(r'<head[^>]*>', lambda m: m[0] + kepala, s, count=1)
     f = KELUAR / kunci.strip('/') / 'index.html'
     f.parent.mkdir(parents=True, exist_ok=True)

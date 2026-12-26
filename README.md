@@ -2,7 +2,8 @@
 
 Satu CMS untuk company profile, blog, toko online, kasir (POS), sekolah, dan website lain. Dibuat dengan Laravel 13, Filament 5, dan MySQL.
 
-Demo: https://suseeno.github.io/cms/ (statis, data contoh, tidak ada yang tersimpan)
+Demo (statis, data contoh, tidak ada yang tersimpan):
+[toko bangunan](https://suseeno.github.io/cms/bangunan/) dan [kafe](https://suseeno.github.io/cms/)
 
 ## Memasang di hosting
 
