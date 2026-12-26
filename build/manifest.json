@@ -84,7 +84,7 @@
     "src": "node_modules/@fontsource-variable/source-serif-4/files/source-serif-4-vietnamese-wght-normal.woff2"
   },
   "resources/css/app.css": {
-    "file": "assets/app-DtqDxbvd.css",
+    "file": "assets/app-BCVntRHv.css",
     "name": "app",
     "names": [
       "app.css"
@@ -124,7 +124,7 @@
     ]
   },
   "resources/js/kasir.js": {
-    "file": "assets/kasir-BiMD2rcy.js",
+    "file": "assets/kasir-D5b1ojFl.js",
     "name": "kasir",
     "src": "resources/js/kasir.js",
     "isEntry": true,

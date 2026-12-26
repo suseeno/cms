@@ -5,8 +5,8 @@
     const baca = (k, c) => { try { return JSON.parse(sessionStorage.getItem(k)) ?? c; } catch { return c; } };
     const rp = (n) => 'Rp' + new Intl.NumberFormat('id-ID').format(n);
     const e = (t) => String(t ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt()};`);
-    const stok = () => { const jual = baca('demo-terjual', {}); return PRODUK.map((p) => ({ ...p, stok: Math.max(0, p.stok - (jual[p.id] || 0)) })); };
-    const kurangi = (isi) => { const j = baca('demo-terjual', {}); isi.forEach((i) => { j[i.id] = (j[i.id] || 0) + i.jumlah; }); simpan('demo-terjual', j); };
+    const stok = () => { const jual = baca('demo-terjual', {}); return PRODUK.map((p) => ({ ...p, stok: Math.max(0, p.stok - (jual[p.produk] || 0)) })); };
+    const kurangi = (isi) => { const j = baca('demo-terjual', {}); isi.forEach((i) => { const p = PRODUK.find((x) => x.id === String(i.id)); j[p.produk] = (j[p.produk] || 0) + i.jumlah * p.isi; }); simpan('demo-terjual', j); };
     let jeda, sentuh = 0;
     ['pointerdown', 'keydown'].forEach((n) => addEventListener(n, () => { sentuh = Date.now(); }, true));
     function kabar(t) {
@@ -30,9 +30,9 @@
         if (url === '/kasir/riwayat') return jawab(baca('demo-kasir', []));
         if (url === '/kasir/bayar') {
             const d = JSON.parse(o.body), s = stok(), r = baca('demo-kasir', []);
-            const kurang = d.item.map((i) => s.find((p) => p.id === i.id)).find((p, n) => p.stok < d.item[n].jumlah);
+            const kurang = d.item.map((i) => s.find((p) => p.id === i.id)).find((p, n) => p.stok < d.item[n].jumlah * p.isi);
             if (kurang) return jawab({ message: `Stok ${kurang.nama} tersisa ${kurang.stok}.` }, 422);
-            const t = { id: Date.now(), nomor: 'DEMO-' + String(r.length + 1).padStart(5, '0'), jam: new Date().toTimeString().slice(0, 5), metode: { tunai: 'Tunai', qris: 'QRIS', debit: 'Kartu debit', transfer: 'Transfer bank' }[d.metode], total: d.total, dibayar: d.dibayar, kembalian: d.dibayar - d.total, diskon: d.diskon, item: d.item.map((i) => ({ ...s.find((p) => p.id === i.id), jumlah: i.jumlah })) };
+            const t = { id: Date.now(), nomor: 'DEMO-' + String(r.length + 1).padStart(5, '0'), jam: new Date().toTimeString().slice(0, 5), metode: { tunai: 'Tunai', qris: 'QRIS', debit: 'Kartu debit', transfer: 'Transfer bank', tempo: 'Tempo' }[d.metode], total: d.total, dibayar: d.dibayar, kembalian: d.dibayar - d.total, diskon: d.diskon, item: d.item.map((i) => ({ ...s.find((p) => p.id === i.id), jumlah: i.jumlah })) };
             kurangi(d.item); simpan('demo-kasir', [t, ...r]);
             return jawab(t);
         }
@@ -56,7 +56,7 @@
     function isiKeranjang() { const s = stok(); return keranjang().map((i) => ({ p: s.find((p) => p.id === i.id), jumlah: i.jumlah })).filter((i) => i.p); }
     function ubah(id, n, tambah) {
         let k = keranjang(); const p = stok().find((x) => x.id === id), ada = k.find((x) => x.id === id);
-        n = Math.max(0, Math.min((tambah ? ada?.jumlah || 0 : 0) + n, p.stok));
+        n = Math.max(0, Math.min((tambah ? ada?.jumlah || 0 : 0) + n, Math.floor(p.stok / p.isi)));
         k = k.filter((x) => x.id !== id); if (n) k.push({ id, jumlah: n });
         simpan('demo-keranjang', k);
     }
@@ -88,7 +88,7 @@
         if (!a) return;
         ev.preventDefault(); ev.stopImmediatePropagation();
         const d = new FormData(f);
-        if (a === '/keranjang') { ubah(+d.get('produk'), +d.get('jumlah') || 0, d.get('tambah')); location.href = B + '/keranjang/'; }
+        if (a === '/keranjang') { ubah(d.get('produk'), +d.get('jumlah') || 0, d.get('tambah')); location.href = B + '/keranjang/'; }
         else if (a === '/checkout') {
             const isi = isiKeranjang(); kurangi(isi.map((i) => ({ id: i.p.id, jumlah: i.jumlah }))); simpan('demo-keranjang');
             document.querySelector('main .bagian').innerHTML = `<div class="mx-auto max-w-2xl"><h1 class="judul">Pesanan demo selesai</h1><p class="mt-3 text-redup">Tidak ada data yang dikirim atau disimpan. Di website sungguhan, pembeli melihat petunjuk bayar dan bisa mengunggah bukti di halaman ini.</p><ul class="mt-8 grid gap-2">${isi.map((i) => `<li class="flex justify-between gap-4"><span>${i.jumlah} x ${e(i.p.nama)}</span><span>${rp(i.p.harga * i.jumlah)}</span></li>`).join('')}</ul><a class="tombol mt-8" href="${B}/toko/">Kembali ke toko</a></div>`; scrollTo(0, 0);
@@ -96,7 +96,7 @@
         else if (a.endsWith('/logout')) location.href = B + '/';
         else { f.closest('dialog')?.close(); kabar(PESAN); }
     }, true);
-    document.addEventListener('change', (ev) => { const id = ev.target.dataset?.ubah; if (id) { ubah(+id, Math.floor(+ev.target.value) || 0); gambarKeranjang(); lencana(); } });
+    document.addEventListener('change', (ev) => { const id = ev.target.dataset?.ubah; if (id) { ubah(id, Math.floor(+ev.target.value) || 0); gambarKeranjang(); lencana(); } });
     document.addEventListener('click', (ev) => {
         const a = ev.target.closest('a[href]'); if (!a) return;
         const h = a.getAttribute('href');
