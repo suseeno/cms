@@ -9,6 +9,8 @@ class GrafikPenjualan extends ChartWidget
 {
     protected static ?int $sort = 2;
 
+    protected static bool $isLazy = false;
+
     protected ?string $heading = 'Penjualan 14 hari terakhir';
 
     protected int|string|array $columnSpan = 'full';

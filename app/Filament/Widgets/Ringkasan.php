@@ -14,6 +14,8 @@ class Ringkasan extends StatsOverviewWidget
 {
     protected static ?int $sort = 1;
 
+    protected static bool $isLazy = false;
+
     protected ?string $pollingInterval = '60s';
 
     protected function getStats(): array

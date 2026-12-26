@@ -2,12 +2,14 @@
 
 Satu CMS untuk company profile, blog, toko online, kasir (POS), sekolah, dan website lain. Dibuat dengan Laravel 13, Filament 5, dan MySQL.
 
+Demo: https://suseeno.github.io/cms/ (statis, data contoh, tidak ada yang tersimpan)
+
 ## Memasang di hosting
 
 Kebutuhan: PHP 8.3 ke atas (ekstensi pdo_mysql, intl, gd, mbstring, fileinfo, zip), MySQL atau MariaDB, dan Apache dengan mod_rewrite.
 
 1. Buat database MySQL kosong di panel hosting.
-2. Unggah dan ekstrak paket siap pasang ke folder domain. Kalau bisa, arahkan domain ke folder `public`. Kalau tidak, taruh semua isinya di `public_html`; `.htaccess` sudah mengaturnya.
+2. Siapkan berkasnya: jalankan `composer install --no-dev` di folder ini, atau pakai paket siap pasang yang sudah berisi folder `vendor`. Unggah ke folder domain. Kalau bisa, arahkan domain ke folder `public`. Kalau tidak, taruh semua isinya di `public_html`; `.htaccess` sudah mengaturnya.
 3. Segera buka domainnya. Halaman pemasangan muncul sendiri. Pilih jenis website, isi akun admin dan data database.
 
 Selesai. Panel admin ada di `/admin` dan layar kasir di `/kasir`. Untuk website berikutnya, ulangi dengan database baru.
@@ -40,3 +42,7 @@ Lupa kata sandi admin: `php artisan cms:sandi email@anda.com`.
 ## Cadangan
 
 Cadangkan database, folder `public/media`, `storage/app`, dan berkas `.env`.
+
+## Memperbarui demo
+
+Folder `docs/` adalah demo untuk GitHub Pages. Isi database kosong dengan `php demo/isi.php`, salin `demo/gambar` ke `public/media/demo`, jalankan aplikasinya di port 8123, lalu `python3 demo/buat.py <folder> <email> <kata sandi>`. Jangan unggah folder `docs` dan `demo` ke hosting.
