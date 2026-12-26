@@ -45,4 +45,4 @@ Cadangkan database, folder `public/media`, `storage/app`, dan berkas `.env`.
 
 ## Memperbarui demo
 
-Folder `docs/` adalah demo untuk GitHub Pages. Isi database kosong dengan `php demo/isi.php`, salin `demo/gambar` ke `public/media/demo`, jalankan aplikasinya di port 8123, lalu `python3 demo/buat.py <folder> <email> <kata sandi>`. Jangan unggah folder `docs` dan `demo` ke hosting.
+Demo tayang dari cabang `gh-pages`. Isi database kosong dengan `php demo/isi.php`, salin `demo/gambar` ke `public/media/demo`, jalankan aplikasinya di port 8123, lalu `python3 demo/buat.py <folder> <email> <kata sandi>`. Hasilnya ada di folder `docs`; kirim isinya ke cabang `gh-pages`. Folder `demo` tidak perlu diunggah ke hosting.
