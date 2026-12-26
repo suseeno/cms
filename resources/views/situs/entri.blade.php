@@ -1,0 +1,3 @@
+<x-rangka :judul="$e->judul" :deskripsi="$e->ringkasan" :gambar="media($e->gambar)"><article class="wadah bagian"><a class="tautan" href="{{ $t->url() }}">{{ $t->nama }}</a><h1 class="mt-4 max-w-4xl text-4xl leading-tight sm:text-5xl">{{ $e->judul }}</h1>@if($e->ringkasan)<p class="mt-4 max-w-2xl text-lg text-redup">{{ $e->ringkasan }}</p>@endif
+@if($e->gambar)<img src="{{ media($e->gambar) }}" alt="" class="foto mt-10 max-h-[70dvh]">@endif
+<div class="mt-10 grid gap-10 lg:grid-cols-[2fr_1fr]"><div class="prosa">{!! str($e->isi ?? '')->sanitizeHtml() !!}</div><x-kolom :e="$e" :t="$t" :lengkap="true" class="content-start gap-3 border-t border-garis pt-5" /></div></article></x-rangka>

@@ -1,0 +1,8 @@
+# Dipakai bila seluruh folder ini diunggah langsung ke public_html.
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+    RewriteRule ^(.*)$ public/$1 [L]
+</IfModule>
+<IfModule !mod_rewrite.c>
+    Require all denied
+</IfModule>

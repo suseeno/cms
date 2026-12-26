@@ -1,0 +1,2 @@
+@php($isi = modul('blog') ? \App\Models\Artikel::terbit()->limit((int) ($d['jumlah'] ?? 3))->get() : collect())
+@if($isi->isNotEmpty())<section class="wadah bagian"><div class="mb-8 flex flex-wrap items-end justify-between gap-4"><h2 class="judul">{{ ($d['judul'] ?? '') ?: 'Artikel terbaru' }}</h2><a class="tautan" href="/blog">Lihat semua</a></div><div class="grid gap-x-8 gap-y-10 sm:grid-cols-2 lg:grid-cols-3">@foreach($isi as $a)<x-kartu-artikel :a="$a" />@endforeach</div></section>@endif

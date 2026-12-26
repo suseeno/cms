@@ -1,0 +1,2 @@
+@php($isi = modul('toko') ? \App\Models\Produk::toko()->when($d['kategori'] ?? null, fn ($q, $k) => $q->where('kategori_id', $k))->latest('id')->limit((int) ($d['jumlah'] ?? 8))->get() : collect())
+@if($isi->isNotEmpty())<section class="wadah bagian"><div class="mb-8 flex flex-wrap items-end justify-between gap-4"><h2 class="judul">{{ ($d['judul'] ?? '') ?: 'Produk' }}</h2><a class="tautan" href="/toko">Lihat semua</a></div><div class="grid grid-cols-2 gap-x-4 gap-y-9 sm:gap-x-6 lg:grid-cols-4">@foreach($isi as $p)<x-kartu-produk :p="$p" />@endforeach</div></section>@endif

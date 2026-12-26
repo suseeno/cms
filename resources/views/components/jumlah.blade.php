@@ -1,0 +1,2 @@
+@props(['h'])
+<dl {{ $attributes->class('grid gap-2') }}>@foreach([['Subtotal', $h['subtotal']], ['Diskon', -$h['diskon']], ['Pajak', $h['pajak']], ['Ongkos kirim', $h['ongkir']]] as [$l, $n])@if($n || $loop->first)<div class="flex justify-between gap-4"><dt class="text-redup">{{ $l }}</dt><dd class="tabular-nums">{{ rupiah($n) }}</dd></div>@endif @endforeach<div class="mt-1 flex justify-between gap-4 border-t border-garis pt-3 text-lg font-semibold"><dt>Total</dt><dd class="tabular-nums">{{ rupiah($h['total']) }}</dd></div></dl>

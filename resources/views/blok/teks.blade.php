@@ -1,0 +1,1 @@
+<section class="wadah bagian">@if(filled($d['judul'] ?? null))<h2 class="judul mb-8 max-w-3xl">{{ $d['judul'] }}</h2>@endif<div class="prosa">{!! str($d['isi'] ?? '')->sanitizeHtml() !!}</div></section>

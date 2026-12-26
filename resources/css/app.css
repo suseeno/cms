@@ -1,0 +1,63 @@
+@import '@fontsource-variable/inter';
+@import '@fontsource-variable/plus-jakarta-sans';
+@import '@fontsource-variable/source-serif-4';
+@import 'tailwindcss';
+@source '../views';
+
+@theme inline {
+    --color-utama: var(--utama);
+    --color-di-utama: var(--di-utama);
+    --color-tua: var(--utama-tua);
+    --color-tinta: var(--tinta);
+    --color-redup: var(--redup);
+    --color-garis: var(--garis);
+    --color-lembut: var(--lembut);
+    --font-sans: var(--huruf);
+    --font-judul: var(--huruf-judul);
+    --radius-kotak: var(--sudut);
+}
+
+:root {
+    --tinta: color-mix(in oklab, var(--utama) 14%, #101216);
+    --redup: color-mix(in oklab, var(--utama) 12%, #565b64);
+    --garis: color-mix(in oklab, var(--utama) 14%, #e3e5e8);
+    --lembut: color-mix(in oklab, var(--utama) 6%, #ffffff);
+}
+[data-huruf='modern'] { --huruf: 'Inter Variable', system-ui, sans-serif; --huruf-judul: var(--huruf); }
+[data-huruf='ramah'] { --huruf: 'Plus Jakarta Sans Variable', system-ui, sans-serif; --huruf-judul: var(--huruf); }
+[data-huruf='klasik'] { --huruf: 'Inter Variable', system-ui, sans-serif; --huruf-judul: 'Source Serif 4 Variable', Georgia, serif; }
+[data-sudut='tajam'] { --sudut: 0px; --sudut-tombol: 0px; }
+[data-sudut='lembut'] { --sudut: 10px; --sudut-tombol: 8px; }
+[data-sudut='bulat'] { --sudut: 22px; --sudut-tombol: 999px; }
+
+@layer base {
+    html { scroll-behavior: smooth; }
+    body { @apply bg-white font-sans text-tinta antialiased; }
+    h1, h2, h3 { @apply font-judul font-semibold tracking-tight text-balance; }
+    :focus-visible { outline: 2px solid var(--utama-tua); outline-offset: 2px; }
+    button, summary, select { cursor: pointer; }
+    [x-cloak] { display: none !important; }
+    @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } * { transition: none !important; } }
+}
+@layer components {
+    .wadah { @apply mx-auto w-full max-w-6xl px-5 sm:px-8; }
+    .bagian { @apply py-14 sm:py-20; }
+    .judul { @apply text-3xl sm:text-4xl; }
+    .tombol { @apply inline-flex min-h-11 items-center justify-center gap-2 bg-utama px-5 py-2.5 text-center font-medium text-di-utama transition hover:brightness-90 disabled:cursor-not-allowed disabled:opacity-50; border-radius: var(--sudut-tombol); }
+    .tombol-garis { @apply inline-flex min-h-11 items-center justify-center gap-2 border border-garis bg-white px-5 py-2.5 font-medium text-tinta transition hover:border-tinta; border-radius: var(--sudut-tombol); }
+    .isian { @apply block min-h-11 w-full border border-garis bg-white px-3.5 py-2.5 text-base text-tinta placeholder:text-redup/70 focus:border-tua focus:outline-none; border-radius: min(var(--sudut), 12px); box-shadow: none; }
+    .isian:focus { box-shadow: 0 0 0 1px var(--utama-tua); }
+    .label { @apply mb-1.5 block text-sm font-medium; }
+    .salah { @apply mt-1.5 text-sm text-red-700; }
+    .kabar { @apply border border-garis bg-lembut px-4 py-3; border-radius: min(var(--sudut), 12px); }
+    .foto { @apply w-full bg-lembut object-cover; border-radius: var(--sudut); }
+    .tautan { @apply font-medium text-tua underline decoration-1 underline-offset-4 hover:decoration-2; }
+    .prosa { @apply max-w-[68ch] leading-relaxed; overflow-wrap: anywhere; }
+    .prosa > * + * { margin-top: 1.1em; }
+    .prosa h2 { @apply mt-10 text-2xl; } .prosa h3 { @apply mt-8 text-xl; }
+    .prosa ul { @apply list-disc pl-6; } .prosa ol { @apply list-decimal pl-6; } .prosa li + li { margin-top: .4em; }
+    .prosa a { @apply text-tua underline underline-offset-4; }
+    .prosa blockquote { @apply font-judul text-xl leading-snug text-redup; padding-left: 1.5rem; }
+    .prosa img { border-radius: var(--sudut); max-width: 100%; height: auto; }
+    .prosa table { @apply block max-w-full overflow-x-auto text-left; } .prosa td, .prosa th { @apply border border-garis px-3 py-2; }
+}

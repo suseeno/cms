@@ -1,0 +1,2 @@
+<x-rangka :judul="$t->nama" :deskripsi="$t->deskripsi"><div class="wadah bagian"><h1 class="judul">{{ $t->nama }}</h1>@if($t->deskripsi)<p class="mt-3 max-w-2xl text-lg text-redup">{{ $t->deskripsi }}</p>@endif
+<div class="mt-10 grid gap-x-8 gap-y-12 sm:grid-cols-2 lg:grid-cols-3">@forelse($isi as $e)<x-kartu-entri :e="$e" :t="$t" />@empty<p class="text-redup">Belum ada isi di sini.</p>@endforelse</div><div class="mt-12">{{ $isi->links('situs.nomor') }}</div></div></x-rangka>

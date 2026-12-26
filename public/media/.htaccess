@@ -1,0 +1,4 @@
+# Folder unggahan: hanya berkas gambar, tidak ada skrip yang boleh dijalankan.
+<FilesMatch "(?i)\.(php\d?|phtml|phar|cgi|pl|py|sh|html?|svg)$">
+    Require all denied
+</FilesMatch>

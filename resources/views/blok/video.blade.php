@@ -1,0 +1,1 @@
+@if($u = sematan_youtube($d['url'] ?? ''))<section class="wadah bagian">@if(filled($d['judul'] ?? null))<h2 class="judul mb-8 max-w-3xl">{{ $d['judul'] }}</h2>@endif<iframe src="{{ $u }}" title="{{ ($d['judul'] ?? '') ?: 'Video' }}" loading="lazy" allowfullscreen referrerpolicy="strict-origin-when-cross-origin" class="foto aspect-video"></iframe></section>@endif
